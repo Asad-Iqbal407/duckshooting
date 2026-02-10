@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+    <title>3D Archery Duck Hunter</title>
+    <style>
+        html, body { height: 100%; }
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; position: fixed; width: 100%; height: 100%; touch-action: none; }
+        #game-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        #game-container canvas { touch-action: none; }
+        
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .stat-label { font-size: 14px; color: #ccc; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 32px; font-weight: bold; font-family: 'Courier New', monospace; }
+
+        #stage-info { text-align: center; }
+        #stage-name { font-size: 24px; font-weight: bold; color: #ffeb3b; }
+        
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            pointer-events: none;
+            opacity: 0.8;
+            transition: transform 0.1s ease;
+        }
+        
+        .crosshair-line {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 2px;
+        }
+        .h-line { width: 100%; height: 2px; top: 50%; left: 0; transform: translateY(-50%); }
+        .v-line { height: 100%; width: 2px; left: 50%; top: 0; transform: translateX(-50%); }
+
+        #message-area {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            font-size: 48px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        /* Power Meter */
+        #power-meter-container {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 10px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 5px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        #power-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #ffeb3b, #f44336);
+            transition: width 0.05s linear;
+        }
+
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            pointer-events: auto;
+            z-index: 10;
+        }
+        
+        button {
+            padding: 15px 40px;
+            font-size: 24px;
+            background: linear-gradient(45deg, #ff6f00, #ffca28);
+            border: none;
+            border-radius: 30px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(255, 111, 0, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(255, 111, 0, 0.6);
+        }
+
+        /* Tutorial text */
+        .tutorial {
+            margin-top: 20px;
+            font-size: 16px;
+            color: #aaa;
+        }
+
+        @media (max-width: 520px) {
+            #ui-layer { padding: 10px; }
+            .stat-box { padding: 8px 12px; }
+            .stat-label { font-size: 12px; }
+            .stat-value { font-size: 22px; }
+            #stage-name { font-size: 18px; }
+            #message-area { font-size: 32px; }
+            #power-meter-container { width: 220px; bottom: 20px; }
+            #crosshair { width: 30px; height: 30px; }
+            button { padding: 12px 22px; font-size: 18px; }
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <!-- MediaPipe -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div id="game-container"></div>
+    
+    <!-- Webcam Overlay -->
+    <div id="webcam-container" style="position: absolute; bottom: 20px; right: 20px; width: 240px; height: 180px; border: 2px solid rgba(255,255,255,0.5); border-radius: 10px; overflow: hidden; transform: scaleX(-1); display: none;">
+        <video id="input_video" style="display: none;"></video>
+        <canvas id="output_canvas" width="240" height="180" style="width: 100%; height: 100%;"></canvas>
+    </div>
+
+    <div id="ui-layer">
+        <div class="hud-top">
+            <div class="stat-box">
+                <div class="stat-label">Score</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            
+            <div id="stage-info">
+                <div class="stat-label">Stage 1</div>
+                <div id="stage-name">Cherry Blossom</div>
+            </div>
+
+            <div class="stat-box" id="arrows-box">
+                <div class="stat-label">Arrows</div>
+                <div class="stat-value" id="arrows">20</div>
+            </div>
+        </div>
+
+        <div id="message-area">HEADSHOT!</div>
+        
+        <div id="power-meter-container">
+            <div id="power-fill"></div>
+        </div>
+    </div>
+
+    <div id="crosshair">
+        <div class="crosshair-line h-line"></div>
+        <div class="crosshair-line v-line"></div>
+    </div>
+
+    <div id="start-screen">
+        <h1 id="screen-title" style="font-size: 64px; margin-bottom: 10px; text-shadow: 0 0 20px #ff6f00;">DUCK HUNTER 3D</h1>
+        <p id="screen-desc" style="font-size: 24px; color: #ddd; margin-bottom: 40px;">Master the Bow. Conquer the Seasons.</p>
+        
+        <div style="display: flex; gap: 20px; margin-bottom: 30px; flex-wrap: wrap; justify-content: center;">
+            <button id="start-btn">PLAY WITH MOUSE</button>
+            <button id="webcam-btn" style="background: linear-gradient(45deg, #00acc1, #26c6da);">PLAY WITH WEBCAM</button>
+            <button id="mobile-btn" style="background: linear-gradient(45deg, #ff9800, #ffb74d);">PLAY ON MOBILE</button>
+        </div>
+
+        <div id="tutorial-text" class="tutorial">
+            <p><b>MOUSE:</b> Move to Aim, CLICK to Fire</p>
+            <p><b>WEBCAM:</b> Move Hand to Aim, PINCH to Fire</p>
+            <p><b>MOBILE:</b> Tap Ducks to Eliminate</p>
+        </div>
+    </div>
+
+    <script type="module" src="./game.js"></script>
+</body>
+</html>
